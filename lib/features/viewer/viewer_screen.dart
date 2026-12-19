@@ -106,6 +106,7 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
   String? _toast;
   Timer? _toastTimer;
   Timer? _saveTimer;
+  Timer? _chromeTimer;
   final _markedOpened = <int>{};
 
   @override
@@ -150,6 +151,7 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
     _saveTimer?.cancel();
     _flushLastPage();
     _toastTimer?.cancel();
+    _chromeTimer?.cancel();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     WakelockPlus.disable();
     _store.dispose();
@@ -377,13 +379,23 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
     } else if (x > 1 - zone) {
       _next();
     } else {
-      setState(() => _chrome = !_chrome);
+      final show = !_chrome;
+      _chromeTimer?.cancel();
+      setState(() => _chrome = show);
+      if (show) _resetChromeTimer();
       if (_chrome) {
         WidgetsBinding.instance.addPostFrameCallback(
           (_) => _scrollScrubberToCurrent(),
         );
       }
     }
+  }
+
+  void _resetChromeTimer() {
+    _chromeTimer?.cancel();
+    _chromeTimer = Timer(const Duration(seconds: 5), () {
+      if (mounted) setState(() => _chrome = false);
+    });
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent e) {
@@ -427,6 +439,7 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
   }
 
   void _setAnnotating(bool on) {
+    _chromeTimer?.cancel();
     setState(() {
       _annotating = on;
       _chrome = false;
@@ -965,6 +978,7 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
       }
     }
     _transform.value = Matrix4.identity();
+    _chromeTimer?.cancel();
     setState(() {
       _marking = clip;
       _markRect = initial;
