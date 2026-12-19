@@ -81,6 +81,10 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
   bool _chrome = false;
   bool _annotating = false;
   bool _zoomed = false;
+  double _sheetDragDistance = 0;
+  double _sheetDragOffset = 0;
+  Duration _sheetDragDuration = Duration.zero;
+  bool _dismissAfterSheetDrag = false;
   double _renderZoom = 1;
   late final _metronome = Metronome(ref.read(sharedPrefsProvider));
   bool _metronomeOpen = false;
@@ -235,6 +239,33 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
     });
     _transform.value = Matrix4.identity();
     _afterUnitChange();
+  }
+
+  void _onSheetVerticalDragStart(DragStartDetails _) {
+    _sheetDragDistance = 0;
+    _dismissAfterSheetDrag = false;
+    setState(() {
+      _sheetDragOffset = 0;
+      _sheetDragDuration = Duration.zero;
+    });
+  }
+
+  void _onSheetVerticalDragUpdate(DragUpdateDetails details) {
+    _sheetDragDistance += details.delta.dy;
+    setState(() {
+      _sheetDragOffset = math.max(0, _sheetDragDistance);
+    });
+  }
+
+  void _onSheetVerticalDragEnd(DragEndDetails details) {
+    final shouldExit =
+        _sheetDragDistance >= 100 || (details.primaryVelocity ?? 0) >= 700;
+    _sheetDragDistance = 0;
+    setState(() {
+      _sheetDragOffset = shouldExit ? MediaQuery.sizeOf(context).height : 0;
+      _sheetDragDuration = const Duration(milliseconds: 200);
+      _dismissAfterSheetDrag = shouldExit;
+    });
   }
 
   void _syncZoom() {
@@ -498,187 +529,209 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
           _setAnnotating(false);
         }
       },
-      child: Scaffold(
-        key: _scaffoldKey,
-        backgroundColor: settings.pageTint == PageTint.night
-            ? Colors.black
-            : background,
-        endDrawer: widget.args.isSetlist && !usesCupertinoPresentation
-            ? _songDrawer(songs)
-            : null,
-        endDrawerEnableOpenDragGesture: false, // edge swipes turn pages instead
-        body: Focus(
-          focusNode: _focus,
-          autofocus: true,
-          onKeyEvent: _onKey,
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  // No double-tap handler on purpose: it would delay every single tap.
-                  onTapUp: _locked ? null : (d) => _handleTap(d.globalPosition),
-                  child: PageView.builder(
-                    key: ValueKey(_spread),
-                    controller: _pc,
-                    physics: _locked || _zoomed
-                        ? const NeverScrollableScrollPhysics()
-                        : const PageScrollPhysics(),
-                    itemCount: _units.length,
-                    onPageChanged: _onPageChanged,
-                    itemBuilder: (context, u) => _buildUnit(u, settings),
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(end: _sheetDragOffset),
+        duration: _sheetDragDuration,
+        onEnd: () {
+          if (!_dismissAfterSheetDrag) return;
+          _dismissAfterSheetDrag = false;
+          Navigator.of(context).maybePop();
+        },
+        builder: (context, offset, child) =>
+            Transform.translate(offset: Offset(0, offset), child: child),
+        child: Scaffold(
+          key: _scaffoldKey,
+          backgroundColor: settings.pageTint == PageTint.night
+              ? Colors.black
+              : background,
+          endDrawer: widget.args.isSetlist && !usesCupertinoPresentation
+              ? _songDrawer(songs)
+              : null,
+          endDrawerEnableOpenDragGesture: false, // edge swipes turn pages instead
+          body: Focus(
+            focusNode: _focus,
+            autofocus: true,
+            onKeyEvent: _onKey,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    // No double-tap handler on purpose: it would delay every single tap.
+                    onTapUp: _locked
+                        ? null
+                        : (d) => _handleTap(d.globalPosition),
+                    onVerticalDragStart: _locked || _zoomed
+                        ? null
+                        : _onSheetVerticalDragStart,
+                    onVerticalDragUpdate: _locked || _zoomed
+                        ? null
+                        : _onSheetVerticalDragUpdate,
+                    onVerticalDragEnd: _locked || _zoomed
+                        ? null
+                        : _onSheetVerticalDragEnd,
+                    child: PageView.builder(
+                      key: ValueKey(_spread),
+                      controller: _pc,
+                      physics: _locked || _zoomed
+                          ? const NeverScrollableScrollPhysics()
+                          : const PageScrollPhysics(),
+                      itemCount: _units.length,
+                      onPageChanged: _onPageChanged,
+                      itemBuilder: (context, u) => _buildUnit(u, settings),
+                    ),
                   ),
                 ),
-              ),
-              // Song change / end toast
-              Positioned(
-                top: MediaQuery.paddingOf(context).top + (_chrome ? 76 : 16),
-                left: 0,
-                right: 0,
-                child: IgnorePointer(
-                  child: Center(
-                    child: AnimatedOpacity(
-                      opacity: _toast == null ? 0 : 1,
-                      duration: const Duration(milliseconds: 200),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 18,
-                          vertical: 10,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.78),
-                          borderRadius: BorderRadius.circular(24),
-                        ),
-                        child: Text(
-                          _toast ?? '',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 16,
+                // Song change / end toast
+                Positioned(
+                  top: MediaQuery.paddingOf(context).top + (_chrome ? 76 : 16),
+                  left: 0,
+                  right: 0,
+                  child: IgnorePointer(
+                    child: Center(
+                      child: AnimatedOpacity(
+                        opacity: _toast == null ? 0 : 1,
+                        duration: const Duration(milliseconds: 200),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 18,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.78),
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                          child: Text(
+                            _toast ?? '',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 16,
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
-              Positioned.fill(child: MetronomeFlash(metronome: _metronome)),
-              _topBar(current, pageInSong, settings),
-              _bottomBar(),
-              if (_metronomeOpen)
-                Positioned(
-                  top: MediaQuery.paddingOf(context).top + 72,
-                  right: 12,
-                  width: math.min(380, size.width - 24),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxHeight:
-                          size.height - MediaQuery.paddingOf(context).top - 96,
-                    ),
-                    child: MetronomePanel(
-                      metronome: _metronome,
-                      songTempo: current.tempo,
-                      onSaveTempo: (bpm) async {
-                        await _db.updateSong(
-                          current.id,
-                          SongsCompanion(tempo: Value(bpm)),
-                        );
-                        if (context.mounted) {
-                          showSnack(
-                            context,
-                            'Saved $bpm BPM to “${current.title}”',
-                          );
-                        }
-                      },
-                      onClose: () => setState(() => _metronomeOpen = false),
-                    ),
-                  ),
-                )
-              else
-                ListenableBuilder(
-                  listenable: _metronome,
-                  builder: (context, _) => AnimatedPositioned(
-                    duration: const Duration(milliseconds: 220),
-                    curve: Curves.easeOutCubic,
+                Positioned.fill(child: MetronomeFlash(metronome: _metronome)),
+                _topBar(current, pageInSong, settings),
+                _bottomBar(),
+                if (_metronomeOpen)
+                  Positioned(
+                    top: MediaQuery.paddingOf(context).top + 72,
                     right: 12,
-                    bottom:
-                        MediaQuery.paddingOf(context).bottom +
-                        (_chrome ? 136 : 16),
-                    child: _metronome.running
-                        ? MetronomePill(
-                            metronome: _metronome,
-                            onOpen: () => setState(() => _metronomeOpen = true),
-                          )
-                        : const SizedBox.shrink(),
-                  ),
-                ),
-              if (_audioOpen && _marking == null)
-                Positioned(
-                  top: MediaQuery.paddingOf(context).top + 72,
-                  right: 12,
-                  width: math.min(400, size.width - 24),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxHeight:
+                    width: math.min(380, size.width - 24),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight:
                           size.height - MediaQuery.paddingOf(context).top - 96,
+                      ),
+                      child: MetronomePanel(
+                        metronome: _metronome,
+                        songTempo: current.tempo,
+                        onSaveTempo: (bpm) async {
+                          await _db.updateSong(
+                            current.id,
+                            SongsCompanion(tempo: Value(bpm)),
+                          );
+                          if (context.mounted) {
+                            showSnack(
+                              context,
+                              'Saved $bpm BPM to “${current.title}”',
+                            );
+                          }
+                        },
+                        onClose: () => setState(() => _metronomeOpen = false),
+                      ),
                     ),
-                    child: AudioPanel(
-                      playback: _audio,
-                      clips: [
-                        for (final c in _clips)
-                          if (c.songId == current.id) c,
-                      ],
-                      onAdd: () => _addAudio(current),
-                      onPlay: _playClip,
-                      onMarkPart: _startMarking,
-                      onWholeSong: (c) => setClipArea(_db, c, null),
-                      onRename: _renameClip,
-                      onDelete: _deleteClip,
-                      onClose: () => setState(() => _audioOpen = false),
+                  )
+                else
+                  ListenableBuilder(
+                    listenable: _metronome,
+                    builder: (context, _) => AnimatedPositioned(
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutCubic,
+                      right: 12,
+                      bottom:
+                          MediaQuery.paddingOf(context).bottom +
+                          (_chrome ? 136 : 16),
+                      child: _metronome.running
+                          ? MetronomePill(
+                              metronome: _metronome,
+                            onOpen: () => setState(() => _metronomeOpen = true),
+                            )
+                          : const SizedBox.shrink(),
                     ),
                   ),
-                )
-              else
-                ListenableBuilder(
-                  listenable: _audio,
-                  builder: (context, _) => AnimatedPositioned(
-                    duration: const Duration(milliseconds: 220),
-                    curve: Curves.easeOutCubic,
+                if (_audioOpen && _marking == null)
+                  Positioned(
+                    top: MediaQuery.paddingOf(context).top + 72,
+                    right: 12,
+                    width: math.min(400, size.width - 24),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight:
+                          size.height - MediaQuery.paddingOf(context).top - 96,
+                      ),
+                      child: AudioPanel(
+                        playback: _audio,
+                        clips: [
+                          for (final c in _clips)
+                            if (c.songId == current.id) c,
+                        ],
+                        onAdd: () => _addAudio(current),
+                        onPlay: _playClip,
+                        onMarkPart: _startMarking,
+                        onWholeSong: (c) => setClipArea(_db, c, null),
+                        onRename: _renameClip,
+                        onDelete: _deleteClip,
+                        onClose: () => setState(() => _audioOpen = false),
+                      ),
+                    ),
+                  )
+                else
+                  ListenableBuilder(
+                    listenable: _audio,
+                    builder: (context, _) => AnimatedPositioned(
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutCubic,
+                      left: 12,
+                      bottom:
+                          MediaQuery.paddingOf(context).bottom +
+                          (_chrome ? 136 : 16),
+                      child: _marking == null
+                          ? AudioPill(
+                              playback: _audio,
+                              onOpen: () => setState(() => _audioOpen = true),
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                  ),
+                if (_marking != null) _markingBanner(),
+                if (_annotating)
+                  Positioned(
                     left: 12,
-                    bottom:
-                        MediaQuery.paddingOf(context).bottom +
-                        (_chrome ? 136 : 16),
-                    child: _marking == null
-                        ? AudioPill(
-                            playback: _audio,
-                            onOpen: () => setState(() => _audioOpen = true),
-                          )
-                        : const SizedBox.shrink(),
-                  ),
-                ),
-              if (_marking != null) _markingBanner(),
-              if (_annotating)
-                Positioned(
-                  left: 12,
-                  right: 12,
-                  top: MediaQuery.paddingOf(context).top + 12,
-                  child: Center(
-                    child: AnnotationToolbar(
-                      tools: _tools,
-                      store: _store,
-                      stylusOnly: settings.stylusOnly,
-                      onStylusOnly: (v) => ref
-                          .read(settingsProvider.notifier)
-                          .set((s) => s.copyWith(stylusOnly: v)),
-                      onClearPage: () {
-                        for (final f in _units[_unit]) {
-                          _store.clearPage(_songAt(f).id, _flat[f].page);
-                        }
-                      },
-                      onDone: () => _setAnnotating(false),
+                    right: 12,
+                    top: MediaQuery.paddingOf(context).top + 12,
+                    child: Center(
+                      child: AnnotationToolbar(
+                        tools: _tools,
+                        store: _store,
+                        stylusOnly: settings.stylusOnly,
+                        onStylusOnly: (v) => ref
+                            .read(settingsProvider.notifier)
+                            .set((s) => s.copyWith(stylusOnly: v)),
+                        onClearPage: () {
+                          for (final f in _units[_unit]) {
+                            _store.clearPage(_songAt(f).id, _flat[f].page);
+                          }
+                        },
+                        onDone: () => _setAnnotating(false),
+                      ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
