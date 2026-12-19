@@ -54,10 +54,12 @@ class ViewerScreen extends ConsumerStatefulWidget {
 }
 
 class _ViewerScreenState extends ConsumerState<ViewerScreen> {
-  late final AppDatabase _db = ref.read(databaseProvider);
-  late final AppPaths _paths = ref.read(appPathsProvider);
-  late final AnnotationStore _store = AnnotationStore(_db);
-  final _docs = PdfDocCache();
+  late AppDatabase _db;
+  late AppPaths _paths;
+  late AnnotationStore _store;
+  late final void Function() _unregisterRestoreParticipant;
+  bool _preparedForRestore = false;
+  late PdfDocCache _docs;
   final _tools = ToolState();
   final _focus = FocusNode(debugLabel: 'viewer');
   final _transform = TransformationController();
@@ -109,8 +111,39 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
   @override
   void initState() {
     super.initState();
+    _db = ref.read(databaseProvider);
+    _paths = ref.read(appPathsProvider);
+    _store = AnnotationStore(_db);
+    _docs = PdfDocCache();
+    _unregisterRestoreParticipant = ref
+        .read(libraryRestoreCoordinatorProvider)
+        .register(_prepareForLibraryRestore);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     if (ref.read(settingsProvider).keepScreenOn) WakelockPlus.enable();
+    _load();
+  }
+
+  Future<void> _prepareForLibraryRestore() async {
+    _saveTimer?.cancel();
+    if (_songs != null && _units.isNotEmpty) {
+      final flat = _currentFlat;
+      final song = _songs![_flat[flat].song];
+      await _db.saveLastPage(song.id, _flat[flat].page);
+    }
+    await _store.flush();
+    await _audio.stop();
+    await _clipSub?.cancel();
+    _clipSub = null;
+    await _docs.dispose();
+    _docs = PdfDocCache();
+    _preparedForRestore = true;
+  }
+
+  void _reloadAfterLibraryRestore() {
+    _db = ref.read(databaseProvider);
+    _store.dispose();
+    _store = AnnotationStore(_db);
+    _preparedForRestore = false;
     _load();
   }
 
@@ -145,8 +178,9 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
 
   @override
   void dispose() {
+    _unregisterRestoreParticipant();
     _saveTimer?.cancel();
-    _flushLastPage();
+    if (!_preparedForRestore) _flushLastPage();
     _toastTimer?.cancel();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     WakelockPlus.disable();
@@ -435,6 +469,9 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(libraryRestoreInProgressProvider, (_, restoring) {
+      if (!restoring && _preparedForRestore) _reloadAfterLibraryRestore();
+    });
     final settings = ref.watch(settingsProvider);
     ref.watch(songByIdProvider); // refresh titles after edits
     final size = MediaQuery.sizeOf(context);

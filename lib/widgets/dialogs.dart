@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 const paletteColors = [
@@ -140,19 +141,37 @@ void showSnack(BuildContext context, String message, {SnackBarAction? action}) {
 }
 
 /// Runs [task] while showing a small blocking progress dialog.
-Future<T> withProgress<T>(BuildContext context, String label, Future<T> Function() task) async {
+Future<T> withProgress<T>(
+  BuildContext context,
+  String label,
+  Future<T> Function() task, {
+  ValueListenable<String>? progressLabel,
+}) async {
   final nav = Navigator.of(context, rootNavigator: true);
   showDialog<void>(
     context: context,
     barrierDismissible: false,
     builder: (_) => PopScope(
       canPop: false,
-      child: AlertDialog(
-        content: Row(children: [
-          const SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 3)),
-          const SizedBox(width: 20),
-          Expanded(child: Text(label)),
-        ]),
+      child: AlertDialog.adaptive(
+        content: Row(
+          children: [
+            const SizedBox(
+              width: 28,
+              height: 28,
+              child: CircularProgressIndicator.adaptive(strokeWidth: 3),
+            ),
+            const SizedBox(width: 20),
+            Expanded(
+              child: progressLabel == null
+                  ? Text(label)
+                  : ValueListenableBuilder<String>(
+                      valueListenable: progressLabel,
+                      builder: (_, value, _) => Text(value),
+                    ),
+            ),
+          ],
+        ),
       ),
     ),
   );

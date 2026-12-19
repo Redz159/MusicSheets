@@ -38,7 +38,9 @@ final lookupRunnerProvider = Provider((ref) {
 
 /// Songs waiting for the user to pick a match.
 final reviewSongsProvider = Provider<List<Song>>((ref) {
-  if (!ref.watch(settingsProvider.select((s) => s.fetchMetadata))) return const [];
+  if (!ref.watch(settingsProvider.select((s) => s.fetchMetadata))) {
+    return const [];
+  }
   final songs = ref.watch(songsProvider).value ?? const <Song>[];
   return [for (final s in songs) if (s.lookupStatus == 'needsReview') s];
 });
@@ -55,11 +57,25 @@ class LookupController with WidgetsBindingObserver {
   LookupController(this._ref) {
     WidgetsBinding.instance.addObserver(this);
     _ref.listen(settingsProvider.select((s) => (s.fetchMetadata, s.metadataWifiOnly)), (_, _) => _sync(), fireImmediately: true);
+    _ref.listen(
+      libraryRestoreInProgressProvider,
+      (_, restoring) {
+        if (restoring) {
+          _ref.read(lookupRunnerProvider).stop();
+        } else {
+          _sync();
+        }
+      },
+    );
     // New or re-queued songs wake the worker.
-    _ref.listen(songsProvider.select((a) => a.value?.where((s) => s.lookupStatus == 'pending').length ?? 0),
-        (prev, next) {
-      if (next > 0 && (prev ?? 0) != next) kick();
-    });
+    _ref.listen(
+      songsProvider.select(
+        (a) => a.value?.where((s) => s.lookupStatus == 'pending').length ?? 0,
+      ),
+      (prev, next) {
+        if (next > 0 && (prev ?? 0) != next) kick();
+      },
+    );
   }
 
   final Ref _ref;
@@ -70,6 +86,10 @@ class LookupController with WidgetsBindingObserver {
   }
 
   void _sync() {
+    if (_ref.read(libraryRestoreInProgressProvider)) {
+      _ref.read(lookupRunnerProvider).stop();
+      return;
+    }
     final s = _ref.read(settingsProvider);
     if (!s.fetchMetadata) {
       _ref.read(lookupRunnerProvider).stop();
