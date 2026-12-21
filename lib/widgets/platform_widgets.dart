@@ -119,6 +119,7 @@ IconData _cupertinoIconFor(IconData icon) => switch (icon) {
   Icons.close => CupertinoIcons.xmark,
   Icons.search => CupertinoIcons.search,
   Icons.sort => CupertinoIcons.sort_down,
+  Icons.shuffle => CupertinoIcons.shuffle,
   Icons.more_horiz || Icons.more_vert => CupertinoIcons.ellipsis,
   Icons.add => CupertinoIcons.add,
   Icons.playlist_add => CupertinoIcons.music_note_list,

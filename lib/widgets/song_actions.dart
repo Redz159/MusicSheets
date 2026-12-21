@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../core/random_pick.dart';
 import '../core/sorting.dart';
 import '../data/db.dart';
 import '../data/providers.dart';
@@ -32,6 +33,30 @@ void openSongs(
     ),
   );
 }
+
+/// Opens a random song of [songs] in the viewer, in context like a normal tap, and returns its id.
+/// It always starts on page 1 instead of resuming the last viewed page.
+/// Pass the previous result as [avoidId] so repeated taps don't land on the same song twice in a row.
+/// Returns null when [songs] is empty.
+///
+/// Screens call this from a plain `IconButton` (tooltip [randomSongTooltip], icon `Icons.shuffle`)
+/// so the iOS AppBar restyles it like its neighbours.
+int? openRandomSong(
+  BuildContext context,
+  List<Song> songs, {
+  int? avoidId,
+  String? setlistName,
+}) {
+  final index = pickRandomIndex(
+    songs.length,
+    avoid: avoidId == null ? null : songs.indexWhere((s) => s.id == avoidId),
+  );
+  if (index == null) return null;
+  openSongs(context, songs, index, setlistName: setlistName, resume: false);
+  return songs[index].id;
+}
+
+const randomSongTooltip = 'Open random song';
 
 /// Picks PDFs, imports them with a progress dialog and reports the result.
 Future<List<int>> importFlow(

@@ -28,6 +28,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   final _selected = <int>{};
   bool _searching = false;
   bool _reviewOnly = false;
+  int? _lastRandomId;
 
   void _toggleSelect(Song s) => setState(
     () =>
@@ -84,7 +85,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       child: PlatformScaffold(
         appBar: selecting
             ? _selectionBar(all)
-            : _normalBar(settings, all.isNotEmpty),
+            : _normalBar(settings, all.isNotEmpty, visible),
         floatingActionButton: selecting
             ? null
             : PlatformActionButton(
@@ -270,7 +271,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     );
   }
 
-  PreferredSizeWidget _normalBar(AppSettings settings, bool hasSongs) {
+  PreferredSizeWidget _normalBar(
+    AppSettings settings,
+    bool hasSongs,
+    List<Song> visible,
+  ) {
     final notifier = ref.read(settingsProvider.notifier);
     return AppBar(
       title: _searching
@@ -303,6 +308,16 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
           }),
         ),
         if (hasSongs) ...[
+          if (visible.isNotEmpty)
+            IconButton(
+              tooltip: randomSongTooltip,
+              icon: const Icon(Icons.shuffle),
+              onPressed: () => _lastRandomId = openRandomSong(
+                context,
+                visible,
+                avoidId: _lastRandomId,
+              ),
+            ),
           PlatformMenuButton<SongSort>(
             tooltip: 'Sort',
             icon: const Icon(Icons.sort),

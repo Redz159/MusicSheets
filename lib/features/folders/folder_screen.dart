@@ -21,6 +21,7 @@ class FolderScreen extends ConsumerStatefulWidget {
 
 class _FolderScreenState extends ConsumerState<FolderScreen> {
   final _selected = <int>{};
+  int? _lastRandomId;
 
   void _toggle(Song s) => setState(
     () =>
@@ -102,6 +103,16 @@ class _FolderScreenState extends ConsumerState<FolderScreen> {
                   ],
                 ),
                 actions: [
+                  if (songs.isNotEmpty)
+                    IconButton(
+                      tooltip: randomSongTooltip,
+                      icon: const Icon(Icons.shuffle),
+                      onPressed: () => _lastRandomId = openRandomSong(
+                        context,
+                        songs,
+                        avoidId: _lastRandomId,
+                      ),
+                    ),
                   PlatformMenuButton<SongSort>(
                     tooltip: 'Sort',
                     icon: const Icon(Icons.sort),
