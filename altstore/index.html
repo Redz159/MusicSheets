@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MusicSheets for iPad</title>
+<style>
+  :root { --bg: #fff; --fg: #1c1b1f; --muted: #605d66; --accent: #3f51b5; --card: #f3f2f7; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #121212; --fg: #e6e1e5; --muted: #a8a4ad; --accent: #9fa8f0; --card: #1e1e22; }
+  }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 17px/1.5 -apple-system, system-ui, sans-serif; }
+  main { max-width: 34rem; margin: 0 auto; padding: 2rem 16px 3rem; }
+  img { width: 96px; height: 96px; border-radius: 22px; }
+  h1 { margin: 1rem 0 .25rem; }
+  p, li { color: var(--muted); }
+  .button { display: block; text-align: center; background: var(--accent); color: var(--bg); text-decoration: none;
+            font-weight: 600; padding: .9rem 1rem; border-radius: 14px; margin: 1.5rem 0 .75rem; }
+  .card { background: var(--card); border-radius: 14px; padding: 1rem; margin: 1rem 0; }
+  code { word-break: break-all; color: var(--fg); }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <img src="icon.png" alt="">
+  <h1>MusicSheets</h1>
+  <p>Version __VERSION__. A sheet music library for iPad.</p>
+
+  <a class="button" href="altstore://source?url=__SOURCE_URL__">Add to AltStore</a>
+  <p>Open this page on the iPad where AltStore is installed and tap the button. Then tap <strong>Free</strong> next to MusicSheets.</p>
+
+  <div class="card">
+    <strong>The button does nothing?</strong>
+    <p>In AltStore open <em>Browse → Sources → +</em> and paste this address:</p>
+    <code>__SOURCE_URL__</code>
+  </div>
+
+  <p>New to AltStore? Follow the <a href="__REPO_URL__#installing-on-an-ipad">step-by-step guide</a>.</p>
+</main>
+</body>
+</html>

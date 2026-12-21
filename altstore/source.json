@@ -1,0 +1,24 @@
+{
+  "name": "MusicSheets",
+  "identifier": "io.github.redz159.musicsheets",
+  "subtitle": "Sheet music library for tablets",
+  "description": "Releases of MusicSheets. Add this source to AltStore to install the app and get updates.",
+  "website": "https://github.com/Redz159/MusicSheets",
+  "tintColor": "#3F51B5",
+  "apps": [
+    {
+      "name": "MusicSheets",
+      "bundleIdentifier": "com.musicsheets.musicSheets",
+      "developerName": "Redz159",
+      "subtitle": "Sheet music library for tablets",
+      "localizedDescription": "Import PDFs, organise them into folders and setlists, annotate them, and play along with a metronome or recordings. Optionally fetch song metadata from MusicBrainz.",
+      "tintColor": "#3F51B5",
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {}
+      },
+      "versions": []
+    }
+  ],
+  "news": []
+}
