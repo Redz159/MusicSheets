@@ -18,6 +18,18 @@ jobs:
           channel: stable
           flutter-version: '3.47.7'
           cache: true
+      # AltStore only offers an update when the version in the source is higher,
+      # and the source is generated from pubspec.yaml, so they must agree.
+      - name: Tag matches pubspec version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          want="${GITHUB_REF_NAME#v}"
+          have="$(grep -m1 '^version:' pubspec.yaml | awk '{print $2}')"
+          have="${have%%+*}"
+          if [ "$want" != "$have" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version $have in pubspec.yaml"
+            exit 1
+          fi
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
@@ -66,7 +78,7 @@ jobs:
 
   ios:
     needs: check
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
@@ -102,3 +114,46 @@ jobs:
           files: |
             MusicSheets.apk
             MusicSheets.ipa
+
+  # Publishes the AltStore source (and a landing page with an "Add to AltStore"
+  # button) to GitHub Pages. Runs after the release so the IPA download URL exists.
+  # One-time repo setup: Settings -> Pages -> Source: GitHub Actions, and under
+  # Settings -> Environments -> github-pages allow deployments from tags `v*`.
+  altstore:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ios
+      - name: Build AltStore site
+        run: |
+          line="$(grep -m1 '^version:' pubspec.yaml | awk '{print $2}')"
+          version="${line%%+*}"
+          build="${line#*+}"
+          [ "$build" = "$line" ] && build=1
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          repo="${GITHUB_REPOSITORY#*/}"
+          tool/build_altstore_site.sh \
+            "$version" "$build" MusicSheets.ipa \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/MusicSheets.ipa" \
+            "https://$owner.github.io/$repo" \
+            "https://github.com/$GITHUB_REPOSITORY" \
+            site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
