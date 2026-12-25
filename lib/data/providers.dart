@@ -25,17 +25,24 @@ class AppPaths {
   static Future<AppPaths> resolve() async {
     final docs = await getApplicationDocumentsDirectory();
     final cache = await getApplicationCacheDirectory();
-    final paths = AppPaths(root: p.join(docs.path, 'MusicSheets'), cache: cache.path);
+    final paths = AppPaths(
+      root: p.join(docs.path, 'MusicSheets'),
+      cache: cache.path,
+    );
     Directory(paths.libraryDir).createSync(recursive: true);
     Directory(paths.thumbDir).createSync(recursive: true);
     return paths;
   }
 }
 
-final appPathsProvider = Provider<AppPaths>((ref) => throw UnimplementedError('overridden in main'));
+final appPathsProvider = Provider<AppPaths>(
+  (ref) => throw UnimplementedError('overridden in main'),
+);
 
 /// Bumped after a backup restore so the database is reopened from the new file.
-final libraryEpochProvider = NotifierProvider<LibraryEpoch, int>(LibraryEpoch.new);
+final libraryEpochProvider = NotifierProvider<LibraryEpoch, int>(
+  LibraryEpoch.new,
+);
 
 class LibraryEpoch extends Notifier<int> {
   @override
@@ -52,23 +59,6 @@ class LibraryRestoreState extends Notifier<bool> {
   bool build() => false;
 
   void set(bool value) => state = value;
-}
-
-final libraryRestoreCoordinatorProvider = Provider<LibraryRestoreCoordinator>(
-  (ref) => LibraryRestoreCoordinator(),
-);
-
-class LibraryRestoreCoordinator {
-  final _preparers = <Future<void> Function()>[];
-
-  void Function() register(Future<void> Function() prepare) {
-    _preparers.add(prepare);
-    return () => _preparers.remove(prepare);
-  }
-
-  Future<void> prepare() async {
-    await Future.wait([for (final prepare in List.of(_preparers)) prepare()]);
-  }
 }
 
 final databaseProvider = Provider<AppDatabase>((ref) {

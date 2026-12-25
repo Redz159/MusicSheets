@@ -59,8 +59,6 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
   late AppDatabase _db;
   late AppPaths _paths;
   late AnnotationStore _store;
-  late final void Function() _unregisterRestoreParticipant;
-  bool _preparedForRestore = false;
   late PdfDocCache _docs;
   final _tools = ToolState();
   final _focus = FocusNode(debugLabel: 'viewer');
@@ -117,35 +115,8 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
     _paths = ref.read(appPathsProvider);
     _store = AnnotationStore(_db);
     _docs = PdfDocCache();
-    _unregisterRestoreParticipant = ref
-        .read(libraryRestoreCoordinatorProvider)
-        .register(_prepareForLibraryRestore);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     if (ref.read(settingsProvider).keepScreenOn) WakelockPlus.enable();
-    _load();
-  }
-
-  Future<void> _prepareForLibraryRestore() async {
-    _saveTimer?.cancel();
-    if (_songs != null && _units.isNotEmpty) {
-      final flat = _currentFlat;
-      final song = _songs![_flat[flat].song];
-      await _db.saveLastPage(song.id, _flat[flat].page);
-    }
-    await _store.flush();
-    await _audio.stop();
-    await _clipSub?.cancel();
-    _clipSub = null;
-    await _docs.dispose();
-    _docs = PdfDocCache();
-    _preparedForRestore = true;
-  }
-
-  void _reloadAfterLibraryRestore() {
-    _db = ref.read(databaseProvider);
-    _store.dispose();
-    _store = AnnotationStore(_db);
-    _preparedForRestore = false;
     _load();
   }
 
@@ -153,8 +124,27 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
     final args = widget.args;
     final songs = await _db.songsByIds(args.songIds);
     if (songs.isEmpty) {
-      if (mounted) Navigator.of(context).pop();
+      if (mounted) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) Navigator.of(context).pop();
+        });
+      }
       return;
+    }
+    _saveTimer?.cancel();
+    _saveTimer = null;
+    await _clipSub?.cancel();
+    _clipSub = null;
+    final oldPc = _pc;
+    _pc = null;
+    _units = const [];
+    _spread = null;
+    _unit = 0;
+    _half = false;
+    _currentSong = null;
+    _markedOpened.clear();
+    if (oldPc != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => oldPc.dispose());
     }
     final startSong = args.startSong.clamp(0, songs.length - 1);
     final counts = [for (final s in songs) s.pageCount];
@@ -180,9 +170,8 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
 
   @override
   void dispose() {
-    _unregisterRestoreParticipant();
     _saveTimer?.cancel();
-    if (!_preparedForRestore) _flushLastPage();
+    _flushLastPage();
     _toastTimer?.cancel();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     WakelockPlus.disable();
@@ -502,9 +491,6 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(libraryRestoreInProgressProvider, (_, restoring) {
-      if (!restoring && _preparedForRestore) _reloadAfterLibraryRestore();
-    });
     final settings = ref.watch(settingsProvider);
     ref.watch(songByIdProvider); // refresh titles after edits
     final size = MediaQuery.sizeOf(context);
