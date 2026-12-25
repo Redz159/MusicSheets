@@ -86,6 +86,11 @@ class _SetlistScreenState extends ConsumerState<SetlistScreen> {
       appBar: AppBar(
         title: Text(setlist.name),
         actions: [
+          if (entries.isNotEmpty)
+            RandomSongButton(
+              songs: [for (final e in entries) e.song],
+              setlistName: setlist.name,
+            ),
           IconButton(
             tooltip: 'Add songs',
             icon: const Icon(Icons.playlist_add),

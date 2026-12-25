@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../core/random_pick.dart';
 import '../core/sorting.dart';
 import '../data/db.dart';
 import '../data/providers.dart';
@@ -32,6 +33,73 @@ void openSongs(
     ),
   );
 }
+
+/// Opens a random song of [songs] in the viewer, in context like a normal tap, and returns its id.
+/// It always starts on page 1 instead of resuming the last viewed page.
+/// Pass the previous result as [avoidId] so repeated taps don't land on the same song twice in a row.
+/// Returns null when [songs] is empty.
+///
+/// Screens call this from a plain `IconButton` (tooltip [randomSongTooltip], icon `Icons.shuffle`)
+/// so the iOS AppBar restyles it like its neighbours.
+int? openRandomSong(
+  BuildContext context,
+  List<Song> songs, {
+  int? avoidId,
+  String? setlistName,
+}) {
+  final candidateIndices = <int>[
+    for (var i = 0; i < songs.length; i++)
+      if (avoidId == null || songs[i].id != avoidId) i,
+  ];
+  if (candidateIndices.isEmpty) {
+    // Setlists can contain every position of the same song. With no alternative
+    // song to choose, fall back to a normal random pick rather than an incorrect
+    // position that can still point to the avoided song.
+    final index = pickRandomIndex(songs.length);
+    if (index == null) return null;
+    openSongs(context, songs, index, setlistName: setlistName, resume: false);
+    return songs[index].id;
+  }
+
+  final index = pickRandomIndex(candidateIndices.length);
+  if (index == null) return null;
+  final songIndex = candidateIndices[index];
+  openSongs(context, songs, songIndex, setlistName: setlistName, resume: false);
+  return songs[songIndex].id;
+}
+
+class RandomSongButton extends StatefulWidget {
+  const RandomSongButton({super.key, required this.songs, this.setlistName});
+
+  final List<Song> songs;
+  final String? setlistName;
+
+  @override
+  State<RandomSongButton> createState() => _RandomSongButtonState();
+}
+
+class _RandomSongButtonState extends State<RandomSongButton> {
+  int? _lastRandomId;
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.songs.isEmpty) return const SizedBox.shrink();
+    return IconButton(
+      tooltip: randomSongTooltip,
+      icon: const Icon(Icons.shuffle),
+      onPressed: () => setState(
+        () => _lastRandomId = openRandomSong(
+          context,
+          widget.songs,
+          avoidId: _lastRandomId,
+          setlistName: widget.setlistName,
+        ),
+      ),
+    );
+  }
+}
+
+const randomSongTooltip = 'Open random song';
 
 /// Picks PDFs, imports them with a progress dialog and reports the result.
 Future<List<int>> importFlow(

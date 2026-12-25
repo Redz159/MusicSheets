@@ -102,6 +102,7 @@ class _FolderScreenState extends ConsumerState<FolderScreen> {
                   ],
                 ),
                 actions: [
+                  if (songs.isNotEmpty) RandomSongButton(songs: songs),
                   PlatformMenuButton<SongSort>(
                     tooltip: 'Sort',
                     icon: const Icon(Icons.sort),
@@ -116,12 +117,6 @@ class _FolderScreenState extends ConsumerState<FolderScreen> {
                           title: s.label,
                         ),
                     ],
-                  ),
-                  IconButton(
-                    tooltip: 'Import PDFs into this folder',
-                    icon: const Icon(Icons.file_upload_outlined),
-                    onPressed: () =>
-                        importFlow(context, ref, folderId: folder.id),
                   ),
                   IconButton(
                     icon: Icon(

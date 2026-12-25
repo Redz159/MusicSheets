@@ -7,6 +7,7 @@ import '../../data/db.dart';
 import '../../data/providers.dart';
 import '../../widgets/dialogs.dart';
 import '../../widgets/platform_widgets.dart';
+import '../../widgets/song_actions.dart';
 
 class FoldersScreen extends ConsumerWidget {
   const FoldersScreen({super.key});
@@ -167,6 +168,13 @@ Future<void> showFolderMenu(
           CupertinoActionSheetAction(
             onPressed: () async {
               Navigator.pop(sheet);
+              await importFlow(context, ref, folderId: folder.id);
+            },
+            child: const Text('Import PDFs'),
+          ),
+          CupertinoActionSheetAction(
+            onPressed: () async {
+              Navigator.pop(sheet);
               final result = await promptNameAndColor(
                 context,
                 title: 'Edit folder',
@@ -220,6 +228,14 @@ Future<void> showFolderMenu(
             ),
           ),
           const Divider(),
+          ListTile(
+            leading: const Icon(Icons.file_upload_outlined),
+            title: const Text('Import PDFs'),
+            onTap: () async {
+              Navigator.pop(sheet);
+              await importFlow(context, ref, folderId: folder.id);
+            },
+          ),
           ListTile(
             leading: const Icon(Icons.edit_outlined),
             title: const Text('Rename & colour'),

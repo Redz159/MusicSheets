@@ -70,6 +70,7 @@ Use `--release`: debug builds on iOS can only be launched from Xcode or Flutter 
 ## Using the app on iPad
 
 - Import PDFs with **Import PDFs** in the library. Files are copied into the app, so the originals can be removed afterwards.
+- Tap the shuffle icon in the library, a folder or a setlist to open a random song from what is currently shown.
 - The wide layout with a navigation rail is used automatically on iPad. It also adapts when the window is resized.
 - Library data (database, PDFs, recordings) lives inside the app's own storage. Use **Settings** to create and restore backups. Deleting the app deletes the library, so make a backup first.
 - Metadata lookups are optional (Settings) and use MusicBrainz. On iOS they run while the app is open; there are no background lookups on iOS.
