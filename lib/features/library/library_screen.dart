@@ -28,7 +28,6 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   final _selected = <int>{};
   bool _searching = false;
   bool _reviewOnly = false;
-  int? _lastRandomId;
 
   void _toggleSelect(Song s) => setState(
     () =>
@@ -308,16 +307,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
           }),
         ),
         if (hasSongs) ...[
-          if (visible.isNotEmpty)
-            IconButton(
-              tooltip: randomSongTooltip,
-              icon: const Icon(Icons.shuffle),
-              onPressed: () => _lastRandomId = openRandomSong(
-                context,
-                visible,
-                avoidId: _lastRandomId,
-              ),
-            ),
+          if (visible.isNotEmpty) RandomSongButton(songs: visible),
           PlatformMenuButton<SongSort>(
             tooltip: 'Sort',
             icon: const Icon(Icons.sort),

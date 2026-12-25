@@ -21,7 +21,6 @@ class FolderScreen extends ConsumerStatefulWidget {
 
 class _FolderScreenState extends ConsumerState<FolderScreen> {
   final _selected = <int>{};
-  int? _lastRandomId;
 
   void _toggle(Song s) => setState(
     () =>
@@ -103,16 +102,7 @@ class _FolderScreenState extends ConsumerState<FolderScreen> {
                   ],
                 ),
                 actions: [
-                  if (songs.isNotEmpty)
-                    IconButton(
-                      tooltip: randomSongTooltip,
-                      icon: const Icon(Icons.shuffle),
-                      onPressed: () => _lastRandomId = openRandomSong(
-                        context,
-                        songs,
-                        avoidId: _lastRandomId,
-                      ),
-                    ),
+                  if (songs.isNotEmpty) RandomSongButton(songs: songs),
                   PlatformMenuButton<SongSort>(
                     tooltip: 'Sort',
                     icon: const Icon(Icons.sort),
@@ -127,12 +117,6 @@ class _FolderScreenState extends ConsumerState<FolderScreen> {
                           title: s.label,
                         ),
                     ],
-                  ),
-                  IconButton(
-                    tooltip: 'Import PDFs into this folder',
-                    icon: const Icon(Icons.file_upload_outlined),
-                    onPressed: () =>
-                        importFlow(context, ref, folderId: folder.id),
                   ),
                   IconButton(
                     icon: Icon(

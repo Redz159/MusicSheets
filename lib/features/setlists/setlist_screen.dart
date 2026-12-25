@@ -21,7 +21,6 @@ class SetlistScreen extends ConsumerStatefulWidget {
 class _SetlistScreenState extends ConsumerState<SetlistScreen> {
   /// Local copy so reorders show instantly, before the database round-trip.
   List<SetlistEntry>? _local;
-  int? _lastRandomId;
 
   Future<void> _onReorder(
     List<SetlistEntry> entries,
@@ -88,15 +87,9 @@ class _SetlistScreenState extends ConsumerState<SetlistScreen> {
         title: Text(setlist.name),
         actions: [
           if (entries.isNotEmpty)
-            IconButton(
-              tooltip: randomSongTooltip,
-              icon: const Icon(Icons.shuffle),
-              onPressed: () => _lastRandomId = openRandomSong(
-                context,
-                [for (final e in entries) e.song],
-                avoidId: _lastRandomId,
-                setlistName: setlist.name,
-              ),
+            RandomSongButton(
+              songs: [for (final e in entries) e.song],
+              setlistName: setlist.name,
             ),
           IconButton(
             tooltip: 'Add songs',

@@ -47,13 +47,56 @@ int? openRandomSong(
   int? avoidId,
   String? setlistName,
 }) {
-  final index = pickRandomIndex(
-    songs.length,
-    avoid: avoidId == null ? null : songs.indexWhere((s) => s.id == avoidId),
-  );
+  final candidateIndices = <int>[
+    for (var i = 0; i < songs.length; i++)
+      if (avoidId == null || songs[i].id != avoidId) i,
+  ];
+  if (candidateIndices.isEmpty) {
+    // Setlists can contain every position of the same song. With no alternative
+    // song to choose, fall back to a normal random pick rather than an incorrect
+    // position that can still point to the avoided song.
+    final index = pickRandomIndex(songs.length);
+    if (index == null) return null;
+    openSongs(context, songs, index, setlistName: setlistName, resume: false);
+    return songs[index].id;
+  }
+
+  final index = pickRandomIndex(candidateIndices.length);
   if (index == null) return null;
-  openSongs(context, songs, index, setlistName: setlistName, resume: false);
-  return songs[index].id;
+  final songIndex = candidateIndices[index];
+  openSongs(context, songs, songIndex, setlistName: setlistName, resume: false);
+  return songs[songIndex].id;
+}
+
+class RandomSongButton extends StatefulWidget {
+  const RandomSongButton({super.key, required this.songs, this.setlistName});
+
+  final List<Song> songs;
+  final String? setlistName;
+
+  @override
+  State<RandomSongButton> createState() => _RandomSongButtonState();
+}
+
+class _RandomSongButtonState extends State<RandomSongButton> {
+  int? _lastRandomId;
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.songs.isEmpty) return const SizedBox.shrink();
+    return IconButton(
+      tooltip: randomSongTooltip,
+      icon: const Icon(Icons.shuffle),
+      onPressed: () => setState(
+        () => _lastRandomId = openRandomSong(
+          context,
+          widget.songs,
+          avoidId: _lastRandomId,
+          setlistName: widget.setlistName,
+        ),
+      ),
+    );
+  }
 }
 
 const randomSongTooltip = 'Open random song';
