@@ -615,6 +615,48 @@ void main() {
   });
 
   group('runner', () {
+    test('stopAndWait waits for an in-flight network check', () async {
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      final dir = Directory.systemTemp.createTempSync('runner_test');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final client = MockClient((r) async => http.Response('{}', 200));
+      addTearDown(client.close);
+      final svc = LookupService(
+        db,
+        AppPaths(root: dir.path, cache: dir.path),
+        musicBrainz: MusicBrainzClient(client),
+        tempoKey: TempoKeyClient(client),
+        covers: CoverArtService(client),
+        readHeader: (_) async => null,
+      );
+      final enteredNetworkCheck = Completer<void>();
+      final networkGate = Completer<bool>();
+      final runner = LookupRunner(
+        svc,
+        enabled: () => true,
+        wifiOnly: () => true,
+        network: (_) {
+          enteredNetworkCheck.complete();
+          return networkGate.future;
+        },
+      );
+      addTearDown(runner.dispose);
+
+      final run = runner.run();
+      await enteredNetworkCheck.future;
+      expect(runner.running, isTrue);
+      expect(networkGate.isCompleted, isFalse);
+      var stopped = false;
+      final waitForStop = runner.stopAndWait().then((_) => stopped = true);
+      await Future<void>.delayed(Duration.zero);
+      expect(stopped, isFalse);
+
+      networkGate.complete(true);
+      await waitForStop;
+      expect(await run, isFalse);
+    });
+
     test('resumes when the network comes back', () async {
       final db = AppDatabase(NativeDatabase.memory());
       addTearDown(db.close);

@@ -27,32 +27,40 @@ class LookupRunner {
   bool _running = false;
   bool _stop = false;
   Timer? _retryTimer;
+  Future<bool>? _activeRun;
 
   bool get running => _running;
 
   /// Processes due songs until none are left, the budget is used up, or lookups are switched off.
   /// Returns true when the queue has nothing due any more.
-  Future<bool> run({Duration? budget}) async {
-    if (_running) return false;
+  Future<bool> run({Duration? budget}) {
+    if (_running) return Future.value(false);
     _running = true;
     _stop = false;
     _retryTimer?.cancel();
-    final started = DateTime.now();
-    try {
-      while (!_stop && enabled()) {
-        if (budget != null && DateTime.now().difference(started) > budget) return false;
-        if (!await _network(wifiOnly())) return false;
-        final outcome = await service.processNext();
-        if (outcome == StepOutcome.idle) return true;
-        if (outcome == StepOutcome.waiting) {
-          await _scheduleRetry();
-          return true;
-        }
-      }
-      return false;
-    } finally {
+    final activeRun = _runLoop(budget);
+    _activeRun = activeRun;
+    return activeRun.whenComplete(() {
       _running = false;
+      _activeRun = null;
+    });
+  }
+
+  Future<bool> _runLoop(Duration? budget) async {
+    final started = DateTime.now();
+    while (!_stop && enabled()) {
+      if (budget != null && DateTime.now().difference(started) > budget) return false;
+      final networkIsAvailable = await _network(wifiOnly());
+      if (!networkIsAvailable) return false;
+      if (_stop) return false;
+      final outcome = await service.processNext();
+      if (outcome == StepOutcome.idle) return true;
+      if (outcome == StepOutcome.waiting) {
+        await _scheduleRetry();
+        return true;
+      }
     }
+    return false;
   }
 
   /// Restarts the queue when the connection changes, so a run that gave up for lack of a
@@ -74,6 +82,11 @@ class LookupRunner {
   void stop() {
     _stop = true;
     _retryTimer?.cancel();
+  }
+
+  Future<void> stopAndWait() async {
+    stop();
+    await _activeRun;
   }
 
   void dispose() {

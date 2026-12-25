@@ -9,6 +9,7 @@ import '../../core/settings.dart';
 import '../../data/db.dart';
 import '../../data/providers.dart';
 import '../../services/backup_service.dart';
+import '../../services/metadata/background.dart';
 import '../../services/services.dart';
 import '../../widgets/dialogs.dart';
 import '../../widgets/metadata_widgets.dart';
@@ -436,21 +437,71 @@ class SettingsScreen extends ConsumerWidget {
     );
     if (!ok || !context.mounted) return;
     final backup = ref.read(backupServiceProvider);
+    final progressLabel = ValueNotifier('Preparing restore…');
+    final metadataEnabled = ref.read(settingsProvider).fetchMetadata;
+    final metadataWifiOnly = ref.read(settingsProvider).metadataWifiOnly;
+    await BackgroundScheduler.cancel();
+    if (!context.mounted) {
+      if (metadataEnabled) {
+        await BackgroundScheduler.schedule(wifiOnly: metadataWifiOnly);
+      }
+      progressLabel.dispose();
+      return;
+    }
+    ref.read(libraryRestoreInProgressProvider.notifier).set(true);
     try {
       await withProgress(context, 'Restoring…', () async {
+        progressLabel.value = 'Preparing library…';
+        debugPrint('[MusicSheets] Restore: pausing library streams');
+        final lookupService = ref.read(lookupServiceProvider);
+        await ref.read(lookupRunnerProvider).stopAndWait();
+        await lookupService.waitForIdle();
+        ref.invalidate(songsProvider);
+        ref.invalidate(songTagsProvider);
+        ref.invalidate(tagsProvider);
+        ref.invalidate(foldersProvider);
+        ref.invalidate(folderCountsProvider);
+        ref.invalidate(folderProvider);
+        ref.invalidate(folderSongsProvider);
+        ref.invalidate(setlistsProvider);
+        ref.invalidate(setlistCountsProvider);
+        ref.invalidate(setlistProvider);
+        ref.invalidate(setlistEntriesProvider);
+        debugPrint('[MusicSheets] Restore: library streams paused');
+        debugPrint('[MusicSheets] Restore: extracting backup');
+        progressLabel.value = 'Reading backup…';
         final dir = await backup.extract(path);
+        debugPrint('[MusicSheets] Restore: backup extracted');
+        progressLabel.value = 'Closing library…';
+        debugPrint('[MusicSheets] Restore: closing database');
         await ref.read(databaseProvider).close();
+        debugPrint('[MusicSheets] Restore: database closed');
+        progressLabel.value = 'Installing backup…';
+        debugPrint('[MusicSheets] Restore: installing files');
         await backup.install(dir);
+        debugPrint('[MusicSheets] Restore: files installed');
+        progressLabel.value = 'Reloading library…';
         ref.read(libraryEpochProvider.notifier).bump();
-      });
+        debugPrint('[MusicSheets] Restore: library reloaded');
+      }, progressLabel: progressLabel);
+      ref.read(libraryRestoreInProgressProvider.notifier).set(false);
       // Covers are not in backups: download them again for songs that were already matched.
       if (ref.read(settingsProvider).fetchMetadata) {
         unawaited(ref.read(lookupServiceProvider).restoreMissingCovers());
       }
       if (context.mounted) showSnack(context, 'Backup restored');
     } catch (e) {
+      debugPrint('[MusicSheets] Restore failed: $e');
       ref.read(libraryEpochProvider.notifier).bump();
       if (context.mounted) showSnack(context, 'Restore failed: $e');
+    } finally {
+      ref.read(libraryRestoreInProgressProvider.notifier).set(false);
+      if (metadataEnabled) {
+        await BackgroundScheduler.schedule(wifiOnly: metadataWifiOnly);
+      } else {
+        await BackgroundScheduler.cancel();
+      }
+      progressLabel.dispose();
     }
   }
 }

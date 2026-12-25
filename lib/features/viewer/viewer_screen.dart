@@ -56,10 +56,10 @@ class ViewerScreen extends ConsumerStatefulWidget {
 }
 
 class _ViewerScreenState extends ConsumerState<ViewerScreen> {
-  late final AppDatabase _db = ref.read(databaseProvider);
-  late final AppPaths _paths = ref.read(appPathsProvider);
-  late final AnnotationStore _store = AnnotationStore(_db);
-  final _docs = PdfDocCache();
+  late AppDatabase _db;
+  late AppPaths _paths;
+  late AnnotationStore _store;
+  late PdfDocCache _docs;
   final _tools = ToolState();
   final _focus = FocusNode(debugLabel: 'viewer');
   final _transform = TransformationController();
@@ -111,6 +111,10 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
   @override
   void initState() {
     super.initState();
+    _db = ref.read(databaseProvider);
+    _paths = ref.read(appPathsProvider);
+    _store = AnnotationStore(_db);
+    _docs = PdfDocCache();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     if (ref.read(settingsProvider).keepScreenOn) WakelockPlus.enable();
     _load();
@@ -120,8 +124,27 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
     final args = widget.args;
     final songs = await _db.songsByIds(args.songIds);
     if (songs.isEmpty) {
-      if (mounted) Navigator.of(context).pop();
+      if (mounted) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) Navigator.of(context).pop();
+        });
+      }
       return;
+    }
+    _saveTimer?.cancel();
+    _saveTimer = null;
+    await _clipSub?.cancel();
+    _clipSub = null;
+    final oldPc = _pc;
+    _pc = null;
+    _units = const [];
+    _spread = null;
+    _unit = 0;
+    _half = false;
+    _currentSong = null;
+    _markedOpened.clear();
+    if (oldPc != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => oldPc.dispose());
     }
     final startSong = args.startSong.clamp(0, songs.length - 1);
     final counts = [for (final s in songs) s.pageCount];

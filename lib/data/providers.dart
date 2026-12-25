@@ -25,23 +25,40 @@ class AppPaths {
   static Future<AppPaths> resolve() async {
     final docs = await getApplicationDocumentsDirectory();
     final cache = await getApplicationCacheDirectory();
-    final paths = AppPaths(root: p.join(docs.path, 'MusicSheets'), cache: cache.path);
+    final paths = AppPaths(
+      root: p.join(docs.path, 'MusicSheets'),
+      cache: cache.path,
+    );
     Directory(paths.libraryDir).createSync(recursive: true);
     Directory(paths.thumbDir).createSync(recursive: true);
     return paths;
   }
 }
 
-final appPathsProvider = Provider<AppPaths>((ref) => throw UnimplementedError('overridden in main'));
+final appPathsProvider = Provider<AppPaths>(
+  (ref) => throw UnimplementedError('overridden in main'),
+);
 
 /// Bumped after a backup restore so the database is reopened from the new file.
-final libraryEpochProvider = NotifierProvider<LibraryEpoch, int>(LibraryEpoch.new);
+final libraryEpochProvider = NotifierProvider<LibraryEpoch, int>(
+  LibraryEpoch.new,
+);
 
 class LibraryEpoch extends Notifier<int> {
   @override
   int build() => 0;
 
   void bump() => state++;
+}
+
+final libraryRestoreInProgressProvider =
+    NotifierProvider<LibraryRestoreState, bool>(LibraryRestoreState.new);
+
+class LibraryRestoreState extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void set(bool value) => state = value;
 }
 
 final databaseProvider = Provider<AppDatabase>((ref) {
@@ -57,36 +74,56 @@ final databaseProvider = Provider<AppDatabase>((ref) {
   return db;
 });
 
-final songsProvider = StreamProvider<List<Song>>((ref) => ref.watch(databaseProvider).watchSongs());
+Stream<T> _databaseStream<T>(Ref ref, Stream<T> Function(AppDatabase) create) {
+  if (ref.watch(libraryRestoreInProgressProvider)) return const Stream.empty();
+  return create(ref.watch(databaseProvider));
+}
+
+final songsProvider = StreamProvider<List<Song>>(
+  (ref) => _databaseStream(ref, (db) => db.watchSongs()),
+);
 
 final songByIdProvider = Provider<Map<int, Song>>((ref) {
   final songs = ref.watch(songsProvider).value ?? const [];
   return {for (final s in songs) s.id: s};
 });
 
-final tagsProvider = StreamProvider<List<Tag>>((ref) => ref.watch(databaseProvider).watchTags());
+final tagsProvider = StreamProvider<List<Tag>>(
+  (ref) => _databaseStream(ref, (db) => db.watchTags()),
+);
 
-final songTagsProvider =
-    StreamProvider<Map<int, List<Tag>>>((ref) => ref.watch(databaseProvider).watchSongTags());
+final songTagsProvider = StreamProvider<Map<int, List<Tag>>>(
+  (ref) => _databaseStream(ref, (db) => db.watchSongTags()),
+);
 
-final foldersProvider = StreamProvider<List<Folder>>((ref) => ref.watch(databaseProvider).watchFolders());
+final foldersProvider = StreamProvider<List<Folder>>(
+  (ref) => _databaseStream(ref, (db) => db.watchFolders()),
+);
 
-final folderCountsProvider =
-    StreamProvider<Map<int, int>>((ref) => ref.watch(databaseProvider).watchFolderCounts());
+final folderCountsProvider = StreamProvider<Map<int, int>>(
+  (ref) => _databaseStream(ref, (db) => db.watchFolderCounts()),
+);
 
-final folderProvider =
-    StreamProvider.family<Folder?, int>((ref, id) => ref.watch(databaseProvider).watchFolder(id));
+final folderProvider = StreamProvider.family<Folder?, int>(
+  (ref, id) => _databaseStream(ref, (db) => db.watchFolder(id)),
+);
 
-final folderSongsProvider =
-    StreamProvider.family<List<Song>, int>((ref, id) => ref.watch(databaseProvider).watchFolderSongs(id));
+final folderSongsProvider = StreamProvider.family<List<Song>, int>(
+  (ref, id) => _databaseStream(ref, (db) => db.watchFolderSongs(id)),
+);
 
-final setlistsProvider = StreamProvider<List<Setlist>>((ref) => ref.watch(databaseProvider).watchSetlists());
+final setlistsProvider = StreamProvider<List<Setlist>>(
+  (ref) => _databaseStream(ref, (db) => db.watchSetlists()),
+);
 
-final setlistCountsProvider =
-    StreamProvider<Map<int, int>>((ref) => ref.watch(databaseProvider).watchSetlistCounts());
+final setlistCountsProvider = StreamProvider<Map<int, int>>(
+  (ref) => _databaseStream(ref, (db) => db.watchSetlistCounts()),
+);
 
-final setlistProvider =
-    StreamProvider.family<Setlist?, int>((ref, id) => ref.watch(databaseProvider).watchSetlist(id));
+final setlistProvider = StreamProvider.family<Setlist?, int>(
+  (ref, id) => _databaseStream(ref, (db) => db.watchSetlist(id)),
+);
 
 final setlistEntriesProvider = StreamProvider.family<List<SetlistEntry>, int>(
-    (ref, id) => ref.watch(databaseProvider).watchSetlistEntries(id));
+  (ref, id) => _databaseStream(ref, (db) => db.watchSetlistEntries(id)),
+);

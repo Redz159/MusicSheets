@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'platform_widgets.dart';
@@ -325,8 +326,9 @@ void showSnack(BuildContext context, String message, {SnackBarAction? action}) {
 Future<T> withProgress<T>(
   BuildContext context,
   String label,
-  Future<T> Function() task,
-) async {
+  Future<T> Function() task, {
+  ValueListenable<String>? progressLabel,
+}) async {
   final nav = Navigator.of(context, rootNavigator: true);
   showPlatformDialog<void>(
     context: context,
@@ -342,7 +344,14 @@ Future<T> withProgress<T>(
               child: CircularProgressIndicator.adaptive(strokeWidth: 3),
             ),
             const SizedBox(width: 20),
-            Expanded(child: Text(label)),
+            Expanded(
+              child: progressLabel == null
+                  ? Text(label)
+                  : ValueListenableBuilder<String>(
+                      valueListenable: progressLabel,
+                      builder: (_, value, _) => Text(value),
+                    ),
+            ),
           ],
         ),
       ),
